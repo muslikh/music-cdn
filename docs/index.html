@@ -68,6 +68,7 @@
   .err { color: #ffb3ad; background: #ff7b721a; border: 1px solid #ff7b7240;
          border-radius: 11px; padding: 10px 12px; font-size: 12.5px; margin-top: 10px; display: none; }
   #ytbox { display: none; margin-bottom: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #262b36; }
+  #ytbox.show { display: block; }
   #ytbox iframe { display: block; width: 100%; height: 190px; border: 0; }
   .warn { font-size: 11.5px; color: #e3b341; margin-top: 8px; line-height: 1.5; }
 </style>
@@ -76,18 +77,20 @@
 <div class="head">
   <h1 id="title">Music Player</h1>
   <div class="sub" id="sub"><span class="spin"></span><span id="subtext">Menyiapkan…</span></div>
-
-  <div id="audioCtrl">
     <div class="seek" id="seek">
       <div class="track"><div class="fill" id="fill"></div></div>
       <div class="knob" id="knob"></div>
     </div>
     <div class="times"><span id="cur">0:00</span><span id="tot">0:00</span></div>
-    <div class="bar">
+    
+
+  <div id="audioCtrl">
+<div class="bar">
       <button class="primary" id="toggle">▶️ Putar</button>
       <button id="prev">◀️</button>
       <button id="next">▶️</button>
       <a class="btn" id="dl" href="#" style="display:none">⬇️</a>
+      <button id="showvid" style="display:none">🎬 Video</button>
     </div>
   </div>
 </div>
@@ -198,6 +201,14 @@ function seekPct(clientX) {
   return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
 }
 function applySeek(p) {
+  if (ytMode) {
+    if (ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration) {
+      ytPlayer.seekTo(p * ytPlayer.getDuration(), true);
+    }
+    $('fill').style.width = (p * 100) + '%';
+    $('knob').style.left = (p * 100) + '%';
+    return;
+  }
   if (player.duration) player.currentTime = p * player.duration;
   $('fill').style.width = (p * 100) + '%';
   $('knob').style.left = (p * 100) + '%';
@@ -252,8 +263,7 @@ player.addEventListener('error', () => {
 let ytPlayer = null;
 
 function loadYT() {
-  $('audioCtrl').style.display = 'none';
-  $('ytbox').style.display = 'block';
+  $('dl').style.display = 'none';
   const tag = document.createElement('script');
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
@@ -279,6 +289,19 @@ function playIdx(i) {
   $('title').textContent = nameOf(idx);
 }
 
+// bar progres untuk mode YouTube: mengikuti posisi lagu
+setInterval(() => {
+  if (!ytMode || !ytPlayer || !ytPlayer.getCurrentTime) return;
+  const d = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+  const c = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+  if (!d) return;
+  const pct = c / d * 100;
+  $('fill').style.width = pct + '%';
+  $('knob').style.left = pct + '%';
+  $('cur').textContent = fmt(c);
+  $('tot').textContent = fmt(d);
+}, 500);
+
 function updateYT() {
   const st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
   const label = st === 1 ? 'memutar' : st === 2 ? 'dijeda' : st === 3 ? 'memuat…' : 'siap diputar';
@@ -289,6 +312,12 @@ function updateYT() {
 
 // ═══════════ mulai ═══════════
 if (ytMode) {
+  $('showvid').style.display = 'inline-block';
+  $('showvid').onclick = () => {
+    const box = $('ytbox');
+    box.classList.toggle('show');
+    $('showvid').textContent = box.classList.contains('show') ? '🙈 Sembunyikan' : '🎬 Video';
+  };
   $('hint').textContent = 'Suara dari YouTube · tidak ada unduhan.';
   $('hint').className = 'warn';
   $('hint').textContent = 'Kalau tombol putar di atas tidak berbunyi, tekan ▶️ di kotak video. Itu pemutar resmi YouTube.';
