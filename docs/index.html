@@ -98,6 +98,39 @@
   </div>
 </div>
 
+<div class="head" style="margin-top:12px">
+  <h1 style="font-size:14px">🔬 Uji sumber audio</h1>
+  <div class="sub" id="ptest">Tekan tombol, lalu lihat hasil per sumber.</div>
+  <div class="bar">
+    <button id="t1">A · jsDelivr</button>
+    <button id="t2">B · Drive</button>
+  </div>
+  <div class="hint" id="pres"></div>
+</div>
+<script>
+(() => {
+  const SRC = {
+    A: 'https://cdn.jsdelivr.net/gh/muslikh/music-cdn@d4c8dd95d996fa6eabedc9b09c05816858b96adb/uji.mp3',
+    B: 'https://drive.usercontent.google.com/download?id=1EZ9LmoHC340ArXT4dHSubWr9aede4yp7&export=download&authuser=0',
+  };
+  const t = document.createElement('audio');
+  t.preload = 'metadata';
+  const log = [];
+  function test(name) {
+    const out = document.getElementById('pres');
+    log.push(name + ': menguji…');
+    out.textContent = log.join(' · ');
+    t.src = SRC[name];
+    t.load();
+    const done = (msg) => { log[log.length - 1] = name + ': ' + msg; out.textContent = log.join(' · '); };
+    t.onloadedmetadata = () => done('OK ' + Math.round(t.duration) + 's');
+    t.onerror = () => done('GAGAL kode ' + (t.error && t.error.code));
+    setTimeout(() => { if (t.readyState === 0) done('TIMEOUT'); }, 12000);
+  }
+  document.getElementById('t1').onclick = () => test('A');
+  document.getElementById('t2').onclick = () => test('B');
+})();
+</script>
 <div id="ytbox"><div id="ytplayer"></div></div>
 <div class="list" id="list">
   <div class="skel"></div><div class="skel"></div><div class="skel"></div>
