@@ -39,6 +39,20 @@ const q=new URLSearchParams(location.search);
 // u = audio sekarang, l = daftar lagu (dipisah koma, opsional), i = indeks
 let list=(q.get('l')||'').split(',').filter(Boolean).map(decodeURIComponent);
 let idx=parseInt(q.get('i')||'0',10)||0;
+const yt=q.get('yt')||'';
+if(yt){
+  const f=document.createElement('iframe');
+  f.width='100%'; f.height='220'; f.style.border='0'; f.style.borderRadius='12px';
+  f.allow='autoplay; encrypted-media; picture-in-picture';
+  f.allowFullscreen=true;
+  f.src='https://www.youtube.com/embed/'+encodeURIComponent(yt)+'?autoplay=1&playsinline=1';
+  player.replaceWith(f);
+  $('title').textContent='YouTube';
+  $('sub').textContent='Streaming langsung dari YouTube';
+  $('dl').style.display='none';
+  $('rate').style.display='none';
+  $('nav').style.display='none';
+} else {
 const start=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||q.get('u')||'';
 if(!list.length && start) list=[start.startsWith('http')?start:decodeURIComponent(start)];
 
@@ -56,6 +70,7 @@ function show(i){
 }
 $('prev').onclick=()=>show(idx-1);
 $('next').onclick=()=>show(idx+1);
+}
 if(list.length){show(idx);} else { $('sub').textContent='Tidak ada audio'; fail('URL kosong.'); }
 $('rate').onclick=()=>{ri=(ri+1)%rates.length;player.playbackRate=rates[ri];$('rate').textContent='⏩ '+rates[ri]+'×';};
 player.addEventListener('loadedmetadata',()=>{const d=Math.round(player.duration);$('sub').textContent=Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+' · siap diputar';});
