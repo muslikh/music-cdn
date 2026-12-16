@@ -1,89 +1,199 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Music Player</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
- :root{color-scheme:dark}*{box-sizing:border-box}
- body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1115;color:#e8eaed;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px}
- .card{width:100%;max-width:420px;background:#171a21;border:1px solid #262b36;border-radius:18px;padding:18px;box-shadow:0 12px 32px #0008}
- .art{height:132px;border-radius:14px;margin-bottom:14px;display:flex;align-items:center;justify-content:center;font-size:48px;background:linear-gradient(135deg,#1f6feb33,#8957e533);border:1px solid #2b3140}
- h1{font-size:16px;margin:0 0 2px;font-weight:650;word-break:break-word}
- .sub{font-size:12.5px;color:#8b93a1;margin-bottom:12px;min-height:17px}
- audio{width:100%;margin:2px 0 12px}
- .row{display:flex;gap:8px;flex-wrap:wrap}
- a.btn,button{flex:1 1 auto;min-width:104px;padding:11px 12px;border-radius:11px;border:1px solid #2b3140;background:#1e2330;color:inherit;font-size:13.5px;font-weight:550;text-align:center;text-decoration:none;cursor:pointer}
- .primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
- .hint{font-size:11.5px;color:#6f7783;margin-top:10px;line-height:1.5}
- .err{color:#ff7b72;font-size:12.5px;margin-top:8px;display:none}
-</style></head><body>
-<div class="card">
- <div class="art">🎧</div>
- <h1 id="title">Music Player</h1>
- <div class="sub" id="sub">Memuat…</div>
- <audio id="player" controls preload="metadata" playsinline></audio>
- <div class="row"><a class="btn primary" id="dl" href="#" style="display:none">⬇️ Unduh audio</a><button id="rate">⏩ 1×</button></div>
- <div class="row" id="nav" style="margin-top:8px; display:none">
-  <button id="prev">◀️ Sebelumnya</button>
-  <button id="next">Berikutnya ▶️</button>
- </div>
- <div class="err" id="err"></div>
- <div class="hint">Audio dari Google Drive · file otomatis dihapus setelah 1 hari.</div>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg-color, #0f1115);
+    color: var(--text-color, #e8eaed);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 14px;
+  }
+  .head {
+    background: var(--secondary-bg-color, #171a21); border: 1px solid #262b36;
+    border-radius: 16px; padding: 14px; margin-bottom: 12px;
+  }
+  h1 { font-size: 15.5px; margin: 0 0 3px; font-weight: 650; word-break: break-word; }
+  .sub { font-size: 12.5px; color: #8b93a1; min-height: 16px; }
+  .bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button, a.btn {
+    padding: 9px 12px; border-radius: 10px; border: 1px solid #2b3140;
+    background: #1e2330; color: inherit; font-size: 13px; font-weight: 550;
+    cursor: pointer; text-decoration: none; text-align: center;
+  }
+  button:active, a.btn:active { transform: scale(.98); }
+  .primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  button:disabled { opacity: .45; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    background: var(--secondary-bg-color, #171a21); border: 1px solid #232833;
+    border-radius: 12px; cursor: pointer; font-size: 13.5px;
+  }
+  .item:active { background: #1e2330; }
+  .item.on { border-color: #1f6feb; background: #1f6feb1f; }
+  .num { min-width: 22px; text-align: right; color: #7d8593; font-size: 12.5px; }
+  .item.on .num { color: #58a6ff; }
+  .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eq { font-size: 11px; color: #58a6ff; min-width: 14px; }
+  .hint { font-size: 11.5px; color: #6f7783; margin-top: 12px; line-height: 1.5; }
+  .err { color: #ff7b72; font-size: 12.5px; margin-top: 8px; display: none; }
+  #ytwrap { position: fixed; width: 2px; height: 2px; bottom: 0; right: 0; opacity: .01; pointer-events: none; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1 id="title">Music Player</h1>
+  <div class="sub" id="sub">Memuat…</div>
+  <div class="bar">
+    <button class="primary" id="toggle">⏸ Jeda</button>
+    <button id="prev">◀️</button>
+    <button id="next">▶️</button>
+    <a class="btn" id="dl" href="#" style="display:none">⬇️ Unduh</a>
+  </div>
 </div>
-<script>
-const tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand();}
-const $=id=>document.getElementById(id), player=$('player'), err=$('err');
-const rates=[1,1.25,1.5,2]; let ri=0;
-function fail(m){err.textContent=m;err.style.display='block';}
-const q=new URLSearchParams(location.search);
-// u = audio sekarang, l = daftar lagu (dipisah koma, opsional), i = indeks
-let list=(q.get('l')||'').split(',').filter(Boolean).map(decodeURIComponent);
-let idx=parseInt(q.get('i')||'0',10)||0;
-const yt=q.get('yt')||'';
-const pl=q.get('pl')||'';
-if(pl){
-  const f=document.createElement('iframe');
-  f.width='100%'; f.height='220'; f.style.border='0'; f.style.borderRadius='12px';
-  f.allow='autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen=true;
-  f.src='https://www.youtube.com/embed/videoseries?list='+encodeURIComponent(pl)+'&autoplay=1&playsinline=1';
-  player.replaceWith(f);
-  $('title').textContent='Playlist YouTube';
-  $('sub').textContent='Semua lagu diputar berurutan dari YouTube';
-  $('dl').style.display='none'; $('rate').style.display='none'; $('nav').style.display='none';
-} else if(yt){
-  const f=document.createElement('iframe');
-  f.width='100%'; f.height='220'; f.style.border='0'; f.style.borderRadius='12px';
-  f.allow='autoplay; encrypted-media; picture-in-picture';
-  f.allowFullscreen=true;
-  f.src='https://www.youtube.com/embed/'+encodeURIComponent(yt)+'?autoplay=1&playsinline=1';
-  player.replaceWith(f);
-  $('title').textContent='YouTube';
-  $('sub').textContent='Streaming langsung dari YouTube';
-  $('dl').style.display='none';
-  $('rate').style.display='none';
-  $('nav').style.display='none';
-} else {
-const start=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||q.get('u')||'';
-if(!list.length && start) list=[start.startsWith('http')?start:decodeURIComponent(start)];
 
-function show(i){
-  if(!list.length) return;
-  idx=Math.max(0,Math.min(i,list.length-1));
-  const src=list[idx];
-  $('title').textContent=src.split('/').pop();
-  $('sub').textContent=(idx+1)+' / '+list.length;
-  $('dl').href=src; $('dl').style.display='inline-block';
-  player.src=src; player.load(); player.play().catch(()=>{});
-  $('nav').style.display=list.length>1?'flex':'none';
-  $('prev').disabled=idx===0; $('next').disabled=idx===list.length-1;
-  history.replaceState(null,'','?u='+encodeURIComponent(src)+'&i='+idx+'&l='+list.map(encodeURIComponent).join(','));
+<div class="list" id="list"></div>
+<div class="err" id="err"></div>
+<div class="hint" id="hint">
+  Suara diputar lewat pemutar YouTube yang disembunyikan · file audio dari Drive
+  otomatis dihapus setelah 1 hari.
+</div>
+<div id="ytwrap"><div id="ytplayer"></div></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const err = $('err');
+function fail(m) { err.textContent = m; err.style.display = 'block'; }
+
+// ── data dari bot ──
+// u = satu URL audio, l = daftar URL audio (dipisah koma), i = indeks awal
+// yt = video id, pl = playlist id
+// n = daftar judul (dipisah ~) untuk ditampilkan di list
+const one = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || q.get('u') || '';
+let list = (q.get('l') || '').split(',').filter(Boolean).map(decodeURIComponent);
+if (!list.length && one) list = [one.startsWith('http') ? one : decodeURIComponent(one)];
+const ytId = q.get('yt') || '';
+const plId = q.get('pl') || '';
+const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURIComponent);
+let idx = parseInt(q.get('i') || '0', 10) || 0;
+
+// mode youtube = daftar video id (yt tunggal atau dari playlist)
+const ytMode = !!(ytId || plId);
+if (ytMode && ytId && !list.length) list = [ytId];
+
+function nameOf(i, fallback) {
+  return (titles[i] || fallback || ('Lagu ' + (i + 1))).slice(0, 90);
 }
-$('prev').onclick=()=>show(idx-1);
-$('next').onclick=()=>show(idx+1);
+
+function renderList(onPick) {
+  const box = $('list');
+  box.innerHTML = '';
+  list.forEach((v, i) => {
+    const row = document.createElement('div');
+    row.className = 'item' + (i === idx ? ' on' : '');
+    row.innerHTML = `<span class="num">${i + 1}</span>
+                     <span class="name">${nameOf(i, v.split('/').pop())}</span>
+                     <span class="eq">${i === idx ? '▶' : ''}</span>`;
+    row.onclick = () => onPick(i);
+    box.appendChild(row);
+  });
 }
-if(list.length){show(idx);} else if(!yt && !pl){ $('sub').textContent='Tidak ada audio'; fail('URL kosong.'); }
-$('rate').onclick=()=>{ri=(ri+1)%rates.length;player.playbackRate=rates[ri];$('rate').textContent='⏩ '+rates[ri]+'×';};
-player.addEventListener('loadedmetadata',()=>{const d=Math.round(player.duration);$('sub').textContent=Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+' · siap diputar';});
-player.addEventListener('ended', () => { if(idx < list.length - 1) show(idx + 1); });
-player.addEventListener('error',()=>{$('sub').textContent='Gagal memuat';fail('Audio tidak bisa dimuat.');});
-</script></body></html>
+
+// ═══════════ MODE YOUTUBE: embed disembunyikan, list ditampilkan ═══════════
+let ytPlayer = null, ytReady = false, playing = false;
+
+function loadYT() {
+  const tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('ytplayer', {
+      height: '2', width: '2',
+      videoId: list[idx],
+      playerVars: { autoplay: 1, playsinline: 1, controls: 0, disablekb: 1, rel: 0 },
+      events: {
+        onReady: () => { ytReady = true; playing = true; updateHead(); },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.ENDED) playIdx(idx + 1);
+          if (e.data === YT.PlayerState.PLAYING) { playing = true; updateHead(); }
+          if (e.data === YT.PlayerState.PAUSED) { playing = false; updateHead(); }
+        },
+        onError: () => fail('YouTube menolak video ini (mungkin dibatasi).'),
+      },
+    });
+  };
+}
+
+function playIdx(i) {
+  if (i < 0 || i >= list.length) return;
+  idx = i;
+  if (ytReady && ytPlayer.loadVideoById) {
+    ytPlayer.loadVideoById(list[idx]);
+  } else if (ytPlayer && ytPlayer.loadVideoById) {
+    ytPlayer.loadVideoById(list[idx]);
+  }
+  renderList(playIdx);
+  updateHead();
+}
+
+function updateHead() {
+  $('title').textContent = nameOf(idx);
+  $('sub').textContent = `${idx + 1} / ${list.length} · ${playing ? 'memutar' : 'berhenti'}`;
+  $('toggle').textContent = playing ? '⏸ Jeda' : '▶️ Putar';
+}
+
+// ═══════════ MODE AUDIO: <audio> biasa ═══════════
+const player = document.createElement('audio');
+player.controls = true;
+player.preload = 'metadata';
+player.style.width = '100%';
+
+function showAudio(i) {
+  if (!list.length) return;
+  idx = Math.max(0, Math.min(i, list.length - 1));
+  const src = list[idx];
+  $('title').textContent = nameOf(idx, src.split('/').pop());
+  $('sub').textContent = (idx + 1) + ' / ' + list.length;
+  $('dl').href = src; $('dl').style.display = 'inline-block';
+  player.src = src; player.load(); player.play().catch(() => {});
+  renderList(showAudio);
+}
+
+// ── kontrol bersama ──
+$('prev').onclick = () => (ytMode ? playIdx(idx - 1) : showAudio(idx - 1));
+$('next').onclick = () => (ytMode ? playIdx(idx + 1) : showAudio(idx + 1));
+$('toggle').onclick = () => {
+  if (!ytMode) { player.paused ? player.play() : player.pause(); return; }
+  if (!ytPlayer || !ytPlayer.getPlayerState) return;
+  if (playing) { ytPlayer.pauseVideo(); } else { ytPlayer.playVideo(); }
+};
+
+if (ytMode) {
+  $('hint').textContent = 'Suara dari YouTube (pemutar disembunyikan) · tidak ada unduhan.';
+  document.body.insertBefore(player, $('list')) && player.remove();
+  renderList(playIdx);
+  $('title').textContent = nameOf(idx);
+  $('sub').textContent = `${idx + 1} / ${list.length} · menyiapkan…`;
+  loadYT();
+} else if (list.length) {
+  document.body.insertBefore(player, $('list'));
+  player.addEventListener('ended', () => showAudio(idx + 1));
+  player.addEventListener('error', () => fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).'));
+  showAudio(idx);
+} else {
+  $('sub').textContent = 'Tidak ada audio';
+  fail('URL kosong. Buka lewat tombol di bot.');
+}
+</script>
+</body>
+</html>
