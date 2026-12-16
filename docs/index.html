@@ -138,6 +138,7 @@ const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURICompon
 let idx = parseInt(q.get('i') || '0', 10) || 0;
 const ytMode = !!(ytId || plId);
 if (ytMode && ytId && !list.length) list = [ytId];
+if (ytMode && plId && !list.length) list = ['Playlist YouTube'];
 
 const nameOf = (i, fb) => (titles[i] || fb || ('Lagu ' + (i + 1))).slice(0, 90);
 
@@ -192,9 +193,19 @@ $('toggle').onclick = () => {
   if (ytMode) {
     if (!ytPlayer || !ytPlayer.playVideo) { fail('Pemutar belum siap, tunggu sebentar.'); return; }
     const st = ytPlayer.getPlayerState();
-    if (st === 1) ytPlayer.pauseVideo();
-    else if ([2, 5, -1, 3].includes(st)) ytPlayer.playVideo();
-    else ytPlayer.loadVideoById(list[idx]);
+    if (st === 1) { ytPlayer.pauseVideo(); return; }
+    if (!window.__unlocked) {
+      // sentuhan pertama: buka kunci autoplay dengan memutar dalam keadaan mute
+      window.__unlocked = true;
+      ytPlayer.mute();
+      ytPlayer.playVideo();
+      setTimeout(() => {
+        try { ytPlayer.unMute(); ytPlayer.setVolume(100); } catch (e) {}
+        ytPlayer.playVideo();
+      }, 400);
+    } else {
+      ytPlayer.playVideo();
+    }
     return;
   }
   // sentuhan user → izin autoplay diberikan pertama kali di sini
@@ -292,7 +303,8 @@ function loadYT() {
                     : { videoId: list[idx] };
     ytPlayer = new YT.Player('ytplayer', {
       height: '190', width: '240', ...pv,
-      playerVars: { autoplay: 0, playsinline: 1, controls: 1, rel: 0, origin: location.origin },
+      playerVars: { autoplay: 0, playsinline: 1, controls: 0, rel: 0,
+                    enablejsapi: 1, origin: location.origin },
       events: {
         onReady: () => {
           updateYT();
