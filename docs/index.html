@@ -67,8 +67,11 @@
   .hint { font-size: 11.5px; color: var(--hint); margin-top: 12px; line-height: 1.5; }
   .err { color: #ffb3ad; background: #ff7b721a; border: 1px solid #ff7b7240;
          border-radius: 11px; padding: 10px 12px; font-size: 12.5px; margin-top: 10px; display: none; }
-  #ytbox { display: none; margin-bottom: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #262b36; }
-  #ytbox.show { display: block; }
+  /* display:none membuat YouTube menolak memutar; player tetap dirender,
+     hanya diletakkan di luar layar. */
+  #ytbox { position: absolute; left: -10000px; top: 0; width: 240px; height: 160px; overflow: hidden; }
+  #ytbox.show { position: static; width: auto; height: auto; left: auto;
+                margin-bottom: 12px; border-radius: 14px; border: 1px solid #262b36; }
   #ytbox iframe { display: block; width: 100%; height: 190px; border: 0; }
   .warn { font-size: 11.5px; color: #e3b341; margin-top: 8px; line-height: 1.5; }
 </style>
@@ -285,11 +288,23 @@ function loadYT() {
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
   window.onYouTubeIframeAPIReady = () => {
+    const pv = plId ? { listType: 'playlist', list: plId, listIndex: idx }
+                    : { videoId: list[idx] };
     ytPlayer = new YT.Player('ytplayer', {
-      height: '190', width: '100%', videoId: list[idx],
+      height: '190', width: '240', ...pv,
       playerVars: { autoplay: 0, playsinline: 1, controls: 1, rel: 0, origin: location.origin },
       events: {
-        onReady: () => updateYT(),
+        onReady: () => {
+          updateYT();
+          setTimeout(() => {
+            const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            if (st !== 1 && !$('ytbox').classList.contains('show')) {
+              $('ytbox').classList.add('show');
+              $('showvid').textContent = '🙈 Sembunyikan';
+              $('hint').textContent = 'Video ditampilkan karena pemutaran tertahan. Tekan ▶️ di kotak video.';
+            }
+          }, 6000);
+        },
         onStateChange: updateYT,
         onError: () => fail('YouTube menolak video ini (mungkin dibatasi pemiliknya).'),
       },
