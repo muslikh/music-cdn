@@ -184,6 +184,13 @@ function showAudio(i) {
   sub(`${idx + 1} / ${list.length} · memuat…`, true);
   $('dl').href = src; $('dl').style.display = 'inline-block';
   player.src = src; player.load(); player.play().catch(() => {});
+  clearTimeout(window.__loadT);
+  window.__loadT = setTimeout(() => {
+    if (player.readyState === 0) {
+      sub('gagal memuat', false);
+      fail('Audio tidak merespons dalam 15 detik — link mungkin kedaluwarsa atau sudah dihapus otomatis.');
+    }
+  }, 15000);
   renderList(showAudio);
 }
 
@@ -209,7 +216,7 @@ if (ytMode) {
 } else if (list.length) {
   document.body.insertBefore(player, $('list'));
   player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buffering…`, true));
-  player.addEventListener('playing', () => sub(`${idx + 1} / ${list.length} · memutar`, false));
+  player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); });
   player.addEventListener('pause', () => sub(`${idx + 1} / ${list.length} · dijeda`, false));
   player.addEventListener('ended', () => showAudio(idx + 1));
   player.addEventListener('error', () => { sub('gagal memuat', false); fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).'); });
