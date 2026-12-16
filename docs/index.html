@@ -115,17 +115,19 @@
   };
   const t = document.createElement('audio');
   t.preload = 'metadata';
-  const log = [];
+  const log = {};
   function test(name) {
     const out = document.getElementById('pres');
-    log.push(name + ': menguji…');
-    out.textContent = log.join(' · ');
+    log[name] = 'menguji…';
+    const paint = () => { out.textContent = Object.entries(log).map(([k, v]) => k + ': ' + v).join(' · '); };
+    paint();
     t.src = SRC[name];
     t.load();
-    const done = (msg) => { log[log.length - 1] = name + ': ' + msg; out.textContent = log.join(' · '); };
+    let settled = false;
+    const done = (msg) => { if (settled) return; settled = true; log[name] = msg; paint(); };
     t.onloadedmetadata = () => done('OK ' + Math.round(t.duration) + 's');
     t.onerror = () => done('GAGAL kode ' + (t.error && t.error.code));
-    setTimeout(() => { if (t.readyState === 0) done('TIMEOUT'); }, 12000);
+    setTimeout(() => done('TIMEOUT'), 15000);
   }
   document.getElementById('t1').onclick = () => test('A');
   document.getElementById('t2').onclick = () => test('B');
