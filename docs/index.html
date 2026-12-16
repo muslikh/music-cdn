@@ -100,9 +100,15 @@
   <div class="skel"></div><div class="skel"></div><div class="skel"></div>
 </div>
 <div class="err" id="err"></div>
+<div class="hint" id="diag" style="font-family:ui-monospace,monospace"></div>
 <div class="hint" id="hint">File audio otomatis dihapus setelah 1 hari.</div>
 
 <script>
+window.onerror = (m, src, line) => {
+  const e = document.getElementById('err');
+  if (e) { e.style.display = 'block'; e.textContent = 'Error halaman: ' + m + ' (baris ' + line + ')'; }
+  return false;
+};
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 
@@ -154,8 +160,9 @@ function renderList(onPick) {
 // ═══════════ mode AUDIO (Drive) ═══════════
 const player = document.createElement('audio');
 player.preload = 'metadata';
-// elemen audio asli disembunyikan: kontrolnya kita gambar sendiri supaya ada bar
-player.style.display = 'none';
+player.controls = true;          // kontrol native sebagai cadangan
+player.style.width = '100%';
+player.style.marginTop = '10px';
 document.body.appendChild(player);
 
 function showAudio(i) {
@@ -234,6 +241,16 @@ player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buf
 player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); $('toggle').textContent = '⏸ Jeda'; });
 player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
 player.addEventListener('ended', () => showAudio(idx + 1));
+function diag() {
+  const a = document.querySelector('audio');
+  if (!a) return;
+  $('diag').textContent =
+    `state: ready=${a.readyState} net=${a.networkState} err=${a.error ? a.error.code : 0}` +
+    ` dur=${isFinite(a.duration) ? Math.round(a.duration) + 's' : '-'}` +
+    ` · ${a.currentSrc ? 'src ok' : 'src kosong'}`;
+}
+setInterval(diag, 1000);
+
 player.addEventListener('error', () => {
   // m4a adalah container MP4: sebagian WebView hanya mau memutarnya lewat <video>
   if (!window.__triedVideo) {
