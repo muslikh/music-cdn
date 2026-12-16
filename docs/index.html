@@ -32,13 +32,27 @@ const $=id=>document.getElementById(id), player=$('player'), err=$('err');
 const rates=[1,1.25,1.5,2]; let ri=0;
 function fail(m){err.textContent=m;err.style.display='block';}
 const q=new URLSearchParams(location.search);
+// u = audio sekarang, l = daftar lagu (dipisah koma, opsional), i = indeks
+let list=(q.get('l')||'').split(',').filter(Boolean).map(decodeURIComponent);
+let idx=parseInt(q.get('i')||'0',10)||0;
 const start=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||q.get('u')||'';
-if(start){
-  const src=start.startsWith('http')?start:decodeURIComponent(start);
+if(!list.length && start) list=[start.startsWith('http')?start:decodeURIComponent(start)];
+
+function show(i){
+  if(!list.length) return;
+  idx=Math.max(0,Math.min(i,list.length-1));
+  const src=list[idx];
   $('title').textContent=src.split('/').pop();
+  $('sub').textContent=(idx+1)+' / '+list.length;
   $('dl').href=src; $('dl').style.display='inline-block';
   player.src=src; player.load(); player.play().catch(()=>{});
-} else { $('sub').textContent='Tidak ada audio'; fail('URL kosong.'); }
+  $('nav').style.display=list.length>1?'flex':'none';
+  $('prev').disabled=idx===0; $('next').disabled=idx===list.length-1;
+  history.replaceState(null,'','?u='+encodeURIComponent(src)+'&i='+idx+'&l='+list.map(encodeURIComponent).join(','));
+}
+$('prev').onclick=()=>show(idx-1);
+$('next').onclick=()=>show(idx+1);
+if(list.length){show(idx);} else { $('sub').textContent='Tidak ada audio'; fail('URL kosong.'); }
 $('rate').onclick=()=>{ri=(ri+1)%rates.length;player.playbackRate=rates[ri];$('rate').textContent='⏩ '+rates[ri]+'×';};
 player.addEventListener('loadedmetadata',()=>{const d=Math.round(player.duration);$('sub').textContent=Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+' · siap diputar';});
 player.addEventListener('error',()=>{$('sub').textContent='Gagal memuat';fail('Audio tidak bisa dimuat.');});
