@@ -23,6 +23,21 @@
   .head { background: var(--card); border: 1px solid #262b36; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
   h1 { font-size: 15.5px; margin: 0 0 4px; font-weight: 650; word-break: break-word; }
   .sub { font-size: 12.5px; color: var(--hint); min-height: 17px; display: flex; align-items: center; gap: 7px; }
+  .spin { width: 13px; height: 13px; border-radius: 50%; flex: 0 0 13px;
+          border: 2px solid #ffffff2e; border-top-color: var(--accent); animation: rot .7s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  /* bar progres */
+  .seek {
+    position: relative; height: 26px; margin: 12px 0 2px; cursor: pointer;
+    display: flex; align-items: center; touch-action: none;
+  }
+  .seek .track { position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: #2b3140; overflow: hidden; }
+  .seek .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); border-radius: 3px; transition: width .15s linear; }
+  .seek .knob { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+                box-shadow: 0 1px 4px #0008; transform: translateX(-50%); left: 0%; }
+  .times { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--hint); font-variant-numeric: tabular-nums; }
+
   .bar { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
   button, a.btn {
     padding: 10px 13px; border-radius: 11px; border: 1px solid #2b3140;
@@ -32,18 +47,7 @@
   button:active, a.btn:active { transform: scale(.98); }
   .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .45; }
-  /* spinner CSS */
-  .spin {
-    width: 13px; height: 13px; border-radius: 50%; flex: 0 0 13px;
-    border: 2px solid #ffffff2e; border-top-color: var(--accent);
-    animation: rot .7s linear infinite;
-  }
-  @keyframes rot { to { transform: rotate(360deg); } }
-  /* skeleton */
-  .skel { height: 42px; border-radius: 12px; margin-bottom: 6px;
-          background: linear-gradient(90deg, #1b1f28 25%, #232936 50%, #1b1f28 75%);
-          background-size: 200% 100%; animation: sh 1.2s infinite; }
-  @keyframes sh { to { background-position: -200% 0; } }
+
   .list { display: flex; flex-direction: column; gap: 6px; }
   .item {
     display: flex; align-items: center; gap: 10px; padding: 10px 12px;
@@ -56,33 +60,44 @@
   .item.on .num { color: #58a6ff; }
   .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .eq { font-size: 11px; color: #58a6ff; min-width: 14px; }
+  .skel { height: 42px; border-radius: 12px; margin-bottom: 6px;
+          background: linear-gradient(90deg, #1b1f28 25%, #232936 50%, #1b1f28 75%);
+          background-size: 200% 100%; animation: sh 1.2s infinite; }
+  @keyframes sh { to { background-position: -200% 0; } }
   .hint { font-size: 11.5px; color: var(--hint); margin-top: 12px; line-height: 1.5; }
-  .err {
-    color: #ffb3ad; background: #ff7b721a; border: 1px solid #ff7b7240;
-    border-radius: 11px; padding: 10px 12px; font-size: 12.5px;
-    margin-top: 10px; display: none;
-  }
-  #ytwrap { position: fixed; width: 2px; height: 2px; bottom: 0; right: 0; opacity: .01; pointer-events: none; overflow: hidden; }
+  .err { color: #ffb3ad; background: #ff7b721a; border: 1px solid #ff7b7240;
+         border-radius: 11px; padding: 10px 12px; font-size: 12.5px; margin-top: 10px; display: none; }
+  #ytbox { display: none; margin-bottom: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #262b36; }
+  #ytbox iframe { display: block; width: 100%; height: 190px; border: 0; }
+  .warn { font-size: 11.5px; color: #e3b341; margin-top: 8px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <div class="head">
   <h1 id="title">Music Player</h1>
   <div class="sub" id="sub"><span class="spin"></span><span id="subtext">Menyiapkan…</span></div>
-  <div class="bar">
-    <button class="primary" id="toggle" disabled>▶️ Putar</button>
-    <button id="prev" disabled>◀️</button>
-    <button id="next" disabled>▶️</button>
-    <a class="btn" id="dl" href="#" style="display:none">⬇️ Unduh</a>
+
+  <div id="audioCtrl">
+    <div class="seek" id="seek">
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="knob" id="knob"></div>
+    </div>
+    <div class="times"><span id="cur">0:00</span><span id="tot">0:00</span></div>
+    <div class="bar">
+      <button class="primary" id="toggle">▶️ Putar</button>
+      <button id="prev">◀️</button>
+      <button id="next">▶️</button>
+      <a class="btn" id="dl" href="#" style="display:none">⬇️</a>
+    </div>
   </div>
 </div>
 
+<div id="ytbox"><div id="ytplayer"></div></div>
 <div class="list" id="list">
   <div class="skel"></div><div class="skel"></div><div class="skel"></div>
 </div>
 <div class="err" id="err"></div>
-<div class="hint" id="hint">Suara diputar lewat pemutar yang disembunyikan · file audio otomatis dihapus setelah 1 hari.</div>
-<div id="ytwrap"><div id="ytplayer"></div></div>
+<div class="hint" id="hint">File audio otomatis dihapus setelah 1 hari.</div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -93,9 +108,13 @@ const q = new URLSearchParams(location.search);
 const err = $('err');
 function fail(m) { err.textContent = m; err.style.display = 'block'; }
 function sub(text, loading) {
-  $('sub').innerHTML = (loading ? '<span class="spin"></span>' : '') +
-                      '<span id="subtext"></span>';
+  $('sub').innerHTML = (loading ? '<span class="spin"></span>' : '') + '<span id="subtext"></span>';
   $('subtext').textContent = text;
+}
+function fmt(s) {
+  if (!isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60), x = Math.floor(s % 60);
+  return m + ':' + String(x).padStart(2, '0');
 }
 
 const one = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || q.get('u') || '';
@@ -108,14 +127,13 @@ let idx = parseInt(q.get('i') || '0', 10) || 0;
 const ytMode = !!(ytId || plId);
 if (ytMode && ytId && !list.length) list = [ytId];
 
-function nameOf(i, fallback) {
-  return (titles[i] || fallback || ('Lagu ' + (i + 1))).slice(0, 90);
-}
+const nameOf = (i, fb) => (titles[i] || fb || ('Lagu ' + (i + 1))).slice(0, 90);
 
+// ═══════════ daftar lagu ═══════════
 function renderList(onPick) {
   const box = $('list');
   box.innerHTML = '';
-  if (!list.length) { box.innerHTML = '<div class="skel" style="animation:none;opacity:.4"></div>'; return; }
+  if (!list.length) { box.innerHTML = '<div class="skel" style="animation:none;opacity:.35"></div>'; return; }
   list.forEach((v, i) => {
     const row = document.createElement('div');
     row.className = 'item' + (i === idx ? ' on' : '');
@@ -123,103 +141,140 @@ function renderList(onPick) {
     const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = nameOf(i, v.split('/').pop());
     const eq = document.createElement('span'); eq.className = 'eq'; eq.textContent = i === idx ? '▶' : '';
     row.append(n, nm, eq);
-    row.onclick = () => onPick(i, true);
+    row.onclick = () => onPick(i);
     box.appendChild(row);
   });
   $('prev').disabled = idx === 0;
   $('next').disabled = idx === list.length - 1;
 }
 
-// ═════════ MODE YOUTUBE ═════════
-let ytPlayer = null, ytReady = false;
-
-function loadYT() {
-  const tag = document.createElement('script');
-  tag.src = 'https://www.youtube.com/iframe_api';
-  document.head.appendChild(tag);
-  window.onYouTubeIframeAPIReady = () => {
-    ytPlayer = new YT.Player('ytplayer', {
-      height: '2', width: '2', videoId: list[idx],
-      playerVars: { autoplay: 0, playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin },
-      events: {
-        onReady: () => { ytReady = true; updateHead(); $('toggle').disabled = false; },
-        onStateChange: (e) => {
-          if (e.data === YT.PlayerState.ENDED) playIdx(idx + 1, false);
-          updateHead();
-        },
-        onError: () => fail('YouTube menolak video ini (mungkin dibatasi pemiliknya).'),
-      },
-    });
-  };
-}
-
-function playIdx(i, fromTap) {
-  if (i < 0 || i >= list.length) return;
-  idx = i;
-  if (ytPlayer && ytPlayer.loadVideoById) {
-    if (fromTap) { ytPlayer.loadVideoById(list[idx]); ytPlayer.playVideo(); }
-    else if (ytPlayer.cueVideoById) { ytPlayer.cueVideoById(list[idx]); }
-  }
-  renderList(playIdx);
-  updateHead();
-}
-
-function updateHead() {
-  $('title').textContent = nameOf(idx);
-  const st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-  const label = st === 1 ? 'memutar' : st === 2 ? 'dijeda' : st === 3 ? 'memuat…' : 'siap diputar';
-  sub(`${idx + 1} / ${list.length} · ${label}`, st === 3);
-  $('toggle').textContent = st === 1 ? '⏸ Jeda' : '▶️ Putar';
-}
-
-// ═════════ MODE AUDIO ═════════
+// ═══════════ mode AUDIO (Drive) ═══════════
 const player = document.createElement('audio');
-player.controls = true; player.preload = 'metadata'; player.style.width = '100%';
+player.preload = 'metadata';
+// elemen audio asli disembunyikan: kontrolnya kita gambar sendiri supaya ada bar
+player.style.display = 'none';
+document.body.appendChild(player);
 
 function showAudio(i) {
   if (!list.length) return;
   idx = Math.max(0, Math.min(i, list.length - 1));
   const src = list[idx];
   $('title').textContent = nameOf(idx, src.split('/').pop());
-  sub(`${idx + 1} / ${list.length} · memuat…`, true);
   $('dl').href = src; $('dl').style.display = 'inline-block';
-  player.src = src; player.load(); player.play().catch(() => {});
+  sub(`${idx + 1} / ${list.length} · memuat…`, true);
+  $('fill').style.width = '0%'; $('knob').style.left = '0%';
+  $('cur').textContent = '0:00'; $('tot').textContent = '0:00';
+  player.src = src; player.load();
+  renderList(showAudio);
   clearTimeout(window.__loadT);
   window.__loadT = setTimeout(() => {
     if (player.readyState === 0) {
       sub('gagal memuat', false);
-      fail('Audio tidak merespons dalam 15 detik — link mungkin kedaluwarsa atau sudah dihapus otomatis.');
+      fail('Audio tidak merespons dalam 15 detik (link kedaluwarsa atau sudah dihapus).');
     }
   }, 15000);
-  renderList(showAudio);
 }
 
-// ═════════ kontrol bersama ═════════
-$('prev').onclick = () => (ytMode ? playIdx(idx - 1, true) : showAudio(idx - 1));
-$('next').onclick = () => (ytMode ? playIdx(idx + 1, true) : showAudio(idx + 1));
 $('toggle').onclick = () => {
-  if (!ytMode) { player.paused ? player.play() : player.pause(); return; }
-  if (!ytPlayer || !ytPlayer.playVideo) { fail('Pemutar belum siap, tunggu sebentar.'); return; }
-  const st = ytPlayer.getPlayerState();
-  if (st === 1) ytPlayer.pauseVideo();
-  else if ([2, 5, -1, 3].includes(st)) ytPlayer.playVideo();
-  else ytPlayer.loadVideoById(list[idx]);
+  if (ytMode) {
+    if (!ytPlayer || !ytPlayer.playVideo) { fail('Pemutar belum siap, tunggu sebentar.'); return; }
+    const st = ytPlayer.getPlayerState();
+    if (st === 1) ytPlayer.pauseVideo();
+    else if ([2, 5, -1, 3].includes(st)) ytPlayer.playVideo();
+    else ytPlayer.loadVideoById(list[idx]);
+    return;
+  }
+  // sentuhan user → izin autoplay diberikan pertama kali di sini
+  if (player.paused) player.play().then(() => { $('toggle').textContent = '⏸ Jeda'; })
+                            .catch(e => fail('Tidak bisa memutar: ' + e.name));
+  else { player.pause(); $('toggle').textContent = '▶️ Putar'; }
 };
+$('prev').onclick = () => (ytMode ? playIdx(idx - 1) : showAudio(idx - 1));
+$('next').onclick = () => (ytMode ? playIdx(idx + 1) : showAudio(idx + 1));
 
-// ═════════ mulai ═════════
+// bar progres: klik & geser
+function seekPct(clientX) {
+  const r = $('seek').getBoundingClientRect();
+  return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+}
+function applySeek(p) {
+  if (player.duration) player.currentTime = p * player.duration;
+  $('fill').style.width = (p * 100) + '%';
+  $('knob').style.left = (p * 100) + '%';
+  $('cur').textContent = fmt(p * (player.duration || 0));
+}
+$('seek').addEventListener('click', (e) => applySeek(seekPct(e.clientX)));
+$('seek').addEventListener('touchstart', (e) => { window.__seeking = true; applySeek(seekPct(e.touches[0].clientX)); }, { passive: true });
+$('seek').addEventListener('touchmove', (e) => { if (window.__seeking) applySeek(seekPct(e.touches[0].clientX)); }, { passive: true });
+$('seek').addEventListener('touchend', () => { window.__seeking = false; });
+
+player.addEventListener('loadedmetadata', () => {
+  $('tot').textContent = fmt(player.duration);
+  sub(`${idx + 1} / ${list.length} · siap diputar`, false);
+});
+player.addEventListener('timeupdate', () => {
+  if (!player.duration) return;
+  const p = player.currentTime / player.duration * 100;
+  $('fill').style.width = p + '%';
+  $('knob').style.left = p + '%';
+  $('cur').textContent = fmt(player.currentTime);
+});
+player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buffering…`, true));
+player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); $('toggle').textContent = '⏸ Jeda'; });
+player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
+player.addEventListener('ended', () => showAudio(idx + 1));
+player.addEventListener('error', () => { sub('gagal memuat', false); fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).'); });
+
+// ═══════════ mode YOUTUBE ═══════════
+let ytPlayer = null;
+
+function loadYT() {
+  $('audioCtrl').style.display = 'none';
+  $('ytbox').style.display = 'block';
+  const tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('ytplayer', {
+      height: '190', width: '100%', videoId: list[idx],
+      playerVars: { autoplay: 0, playsinline: 1, controls: 1, rel: 0, origin: location.origin },
+      events: {
+        onReady: () => updateYT(),
+        onStateChange: updateYT,
+        onError: () => fail('YouTube menolak video ini (mungkin dibatasi pemiliknya).'),
+      },
+    });
+  };
+}
+
+function playIdx(i) {
+  if (i < 0 || i >= list.length) return;
+  idx = i;
+  if (ytPlayer && ytPlayer.loadVideoById) ytPlayer.loadVideoById(list[idx]);
+  renderList(playIdx);
+  updateYT();
+  $('title').textContent = nameOf(idx);
+}
+
+function updateYT() {
+  const st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+  const label = st === 1 ? 'memutar' : st === 2 ? 'dijeda' : st === 3 ? 'memuat…' : 'siap diputar';
+  sub(`${idx + 1} / ${list.length} · ${label}`, st === 3);
+  $('title').textContent = nameOf(idx);
+  $('toggle').textContent = st === 1 ? '⏸ Jeda' : '▶️ Putar';
+}
+
+// ═══════════ mulai ═══════════
 if (ytMode) {
-  $('hint').textContent = 'Suara dari YouTube (pemutar disembunyikan) · tidak ada unduhan.';
+  $('hint').textContent = 'Suara dari YouTube · tidak ada unduhan.';
+  $('hint').className = 'warn';
+  $('hint').textContent = 'Kalau tombol putar di atas tidak berbunyi, tekan ▶️ di kotak video. Itu pemutar resmi YouTube.';
   renderList(playIdx);
   $('title').textContent = nameOf(idx);
   sub(`${idx + 1} / ${list.length} · menyiapkan pemutar…`, true);
   loadYT();
 } else if (list.length) {
-  document.body.insertBefore(player, $('list'));
-  player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buffering…`, true));
-  player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); });
-  player.addEventListener('pause', () => sub(`${idx + 1} / ${list.length} · dijeda`, false));
-  player.addEventListener('ended', () => showAudio(idx + 1));
-  player.addEventListener('error', () => { sub('gagal memuat', false); fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).'); });
+  renderList(showAudio);
   showAudio(idx);
 } else {
   sub('tidak ada audio', false);
