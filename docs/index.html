@@ -223,7 +223,30 @@ player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buf
 player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); $('toggle').textContent = '⏸ Jeda'; });
 player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
 player.addEventListener('ended', () => showAudio(idx + 1));
-player.addEventListener('error', () => { sub('gagal memuat', false); fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).'); });
+player.addEventListener('error', () => {
+  // m4a adalah container MP4: sebagian WebView hanya mau memutarnya lewat <video>
+  if (!window.__triedVideo) {
+    window.__triedVideo = true;
+    const v = document.createElement('video');
+    v.preload = 'metadata'; v.style.display = 'none';
+    v.src = list[idx];
+    document.body.appendChild(v);
+    v.addEventListener('loadedmetadata', () => {
+      sub(`${idx + 1} / ${list.length} · mode video`, false);
+      player.src = v.src; player.load(); player.play().catch(() => {});
+      v.remove();
+    });
+    v.addEventListener('error', () => {
+      v.remove();
+      sub('gagal memuat', false);
+      fail('File tidak bisa diputar di perangkat ini. Coba tombol "Putar di Telegram" dari bot.');
+    });
+    v.load();
+    return;
+  }
+  sub('gagal memuat', false);
+  fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).');
+});
 
 // ═══════════ mode YOUTUBE ═══════════
 let ytPlayer = null;
