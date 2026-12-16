@@ -104,7 +104,7 @@ function renderList(onPick) {
     row.innerHTML = `<span class="num">${i + 1}</span>
                      <span class="name">${nameOf(i, v.split('/').pop())}</span>
                      <span class="eq">${i === idx ? '▶' : ''}</span>`;
-    row.onclick = () => onPick(i);
+    row.onclick = () => onPick(i, true);
     box.appendChild(row);
   });
 }
@@ -120,7 +120,7 @@ function loadYT() {
     ytPlayer = new YT.Player('ytplayer', {
       height: '2', width: '2',
       videoId: list[idx],
-      playerVars: { autoplay: 1, playsinline: 1, controls: 0, disablekb: 1, rel: 0 },
+      playerVars: { autoplay: 0, playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin },
       events: {
         onReady: () => { ytReady = true; playing = true; updateHead(); },
         onStateChange: (e) => {
@@ -134,13 +134,14 @@ function loadYT() {
   };
 }
 
-function playIdx(i) {
+function playIdx(i, fromTap) {
   if (i < 0 || i >= list.length) return;
   idx = i;
-  if (ytReady && ytPlayer.loadVideoById) {
-    ytPlayer.loadVideoById(list[idx]);
-  } else if (ytPlayer && ytPlayer.loadVideoById) {
-    ytPlayer.loadVideoById(list[idx]);
+  if (ytPlayer && ytPlayer.loadVideoById) {
+    // dari sentuhan → langsung putar; otomatis → hanya antre (autoplay bisa diblokir)
+    if (fromTap && ytPlayer.loadVideoById) { ytPlayer.loadVideoById(list[idx]); ytPlayer.playVideo(); }
+    else if (ytPlayer.cueVideoById) { ytPlayer.cueVideoById(list[idx]); }
+    else { ytPlayer.loadVideoById(list[idx]); }
   }
   renderList(playIdx);
   updateHead();
@@ -174,9 +175,21 @@ $('prev').onclick = () => (ytMode ? playIdx(idx - 1) : showAudio(idx - 1));
 $('next').onclick = () => (ytMode ? playIdx(idx + 1) : showAudio(idx + 1));
 $('toggle').onclick = () => {
   if (!ytMode) { player.paused ? player.play() : player.pause(); return; }
-  if (!ytPlayer || !ytPlayer.getPlayerState) return;
-  if (playing) { ytPlayer.pauseVideo(); } else { ytPlayer.playVideo(); }
+  if (!ytPlayer || !ytPlayer.playVideo) { fail('Pemutar belum siap, tunggu sebentar.'); return; }
+  const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+  if (st === 1) { ytPlayer.pauseVideo(); }
+  else if (st === 2 || st === 5 || st === -1 || st === 3) { ytPlayer.playVideo(); }
+  else { ytPlayer.loadVideoById(list[idx]); }
 };
+
+// tampilkan status jelas + tombol besar yang memicu pemutaran lewat sentuhan
+function updateHead() {
+  $('title').textContent = nameOf(idx);
+  const st = ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+  const label = st === 1 ? 'memutar' : st === 2 ? 'dijeda' : st === 3 ? 'memuat…' : 'siap diputar';
+  $('sub').textContent = `${idx + 1} / ${list.length} · ${label}`;
+  $('toggle').textContent = st === 1 ? '⏸ Jeda' : '▶️ Putar';
+}
 
 if (ytMode) {
   $('hint').textContent = 'Suara dari YouTube (pemutar disembunyikan) · tidak ada unduhan.';
