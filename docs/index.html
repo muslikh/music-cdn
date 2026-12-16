@@ -59,5 +59,6 @@ $('next').onclick=()=>show(idx+1);
 if(list.length){show(idx);} else { $('sub').textContent='Tidak ada audio'; fail('URL kosong.'); }
 $('rate').onclick=()=>{ri=(ri+1)%rates.length;player.playbackRate=rates[ri];$('rate').textContent='⏩ '+rates[ri]+'×';};
 player.addEventListener('loadedmetadata',()=>{const d=Math.round(player.duration);$('sub').textContent=Math.floor(d/60)+':'+String(d%60).padStart(2,'0')+' · siap diputar';});
+player.addEventListener('ended', () => { if(idx < list.length - 1) show(idx + 1); });
 player.addEventListener('error',()=>{$('sub').textContent='Gagal memuat';fail('Audio tidak bisa dimuat.');});
 </script></body></html>
