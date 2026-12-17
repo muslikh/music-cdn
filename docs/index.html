@@ -204,10 +204,29 @@ player.style.width = '100%';
 player.style.marginTop = '10px';
 document.body.appendChild(player);
 
+// Drive mengirim "Content-Disposition: attachment" yang membuat WebView
+// menolak memutar. Beberapa bentuk URL lebih bersahabat untuk <audio>.
+function altSources(src) {
+  const out = [src];
+  if (src.includes('export=download')) out.push(src.replace(/&?export=download/, ''));
+  if (src.includes('drive.usercontent.google.com/download')) {
+    const id = (src.match(/id=([\w-]+)/) || [])[1];
+    if (id) {
+      out.push(`https://drive.usercontent.google.com/download?id=${id}&authuser=0`);
+      out.push(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
+    }
+  }
+  return [...new Set(out)];
+}
+let srcIdx = 0;
+let currentAlts = [];
+
 function showAudio(i) {
   if (!list.length) return;
   idx = Math.max(0, Math.min(i, list.length - 1));
   const src = list[idx];
+  currentAlts = altSources(src);
+  srcIdx = 0;
   $('title').textContent = nameOf(idx, src.split('/').pop());
   $('dl').href = src; $('dl').style.display = 'inline-block';
   sub(`${idx + 1} / ${list.length} · memuat…`, true);
@@ -301,6 +320,15 @@ function diag() {
 setInterval(diag, 1000);
 
 player.addEventListener('error', () => {
+  // coba bentuk URL lain dulu sebelum menyerah
+  if (srcIdx < currentAlts.length - 1) {
+    srcIdx += 1;
+    sub(`mencoba sumber alternatif ${srcIdx + 1}/${currentAlts.length}…`, true);
+    player.src = currentAlts[srcIdx];
+    player.load();
+    player.play().catch(() => {});
+    return;
+  }
   // m4a adalah container MP4: sebagian WebView hanya mau memutarnya lewat <video>
   if (!window.__triedVideo) {
     window.__triedVideo = true;
