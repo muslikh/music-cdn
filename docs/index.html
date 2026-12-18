@@ -178,6 +178,8 @@ let list = (q.get('l') || '').split(',').filter(Boolean).map(decodeURIComponent)
 if (!list.length && one) list = [one.startsWith('http') ? one : decodeURIComponent(one)];
 const mkKey = q.get('mk') || '';   // kunci manifest: daftar diperbarui otomatis
 const dvList = (q.get('dv') || '').split(',').filter(Boolean);  // id file Drive
+const ghList = (q.get('gh') || '').split(',').filter(Boolean).map(decodeURIComponent); // nama file jsDelivr
+const GH_OWNER = 'muslikh', GH_REPO = 'music-cdn', GH_BRANCH = 'main';
 const ytId = q.get('yt') || '';
 const plId = q.get('pl') || '';
 const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURIComponent);
@@ -351,7 +353,7 @@ player.addEventListener('playing', () => {
 });
 player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
 player.addEventListener('ended', () => {
-  if (dvList.length || ytMode) return;   // mode dv/YT punya handler sendiri
+  if (dvList.length || ghList.length || ytMode) return;   // mode dv/gh/YT punya handler sendiri
   // otomatis lanjut ke lagu berikutnya kalau ada
   if (idx < list.length - 1) {
     sub('lanjut ke lagu berikutnya…', true);
@@ -410,14 +412,17 @@ player.addEventListener('error', () => {
 // TAPI Drive membuka CORS (access-control-allow-origin: *), jadi file bisa diambil
 // lewat fetch lalu diputar sebagai blob. Kontrol tetap milik halaman: auto-lanjut,
 // bar progres, jeda. Penyimpanan tetap di Drive.
-if (dvList.length) {
-  list = dvList;
-  const DRIVE_URL = (id) =>
-    `https://drive.usercontent.google.com/download?id=${id}&export=download&authuser=0`;
+if (dvList.length || ghList.length) {
+  const useGh = ghList.length > 0;
+  const srcList = useGh ? ghList : dvList;
+  list = srcList;
+  const DRIVE_URL = (id) => useGh
+    ? `https://cdn.jsdelivr.net/gh/${GH_OWNER}/${GH_REPO}@${GH_BRANCH}/${encodeURIComponent(id)}`
+    : `https://drive.usercontent.google.com/download?id=${id}&export=download&authuser=0`;
   const blobCache = {};
 
   async function loadBlob(i) {
-    const id = dvList[i];
+    const id = srcList[i];
     if (blobCache[id]) return blobCache[id];
     const r = await fetch(DRIVE_URL(id));
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -432,26 +437,26 @@ if (dvList.length) {
   }
 
   async function showDv(i, auto) {
-    idx = Math.max(0, Math.min(i, dvList.length - 1));
+    idx = Math.max(0, Math.min(i, srcList.length - 1));
     $('title').textContent = nameOf(idx);
-    sub(`${idx + 1} / ${dvList.length} · memuat dari Drive…`, true);
+    sub(`${idx + 1} / ${srcList.length} · memuat dari Drive…`, true);
     renderList(showDv);
     try {
       player.src = await loadBlob(idx);
       player.load();
       try {
         await player.play();               // dipicu tombol bos = gesture sah
-        sub(`${idx + 1} / ${dvList.length} · memutar · lanjut otomatis`, false);
+        sub(`${idx + 1} / ${srcList.length} · memutar · lanjut otomatis`, false);
         $('toggle').textContent = '⏸ Jeda';
       } catch (e) {
         // lanjut otomatis bisa ditolak WebView; jangan diam
-        sub(`${idx + 1} / ${dvList.length} · siap diputar`, false);
+        sub(`${idx + 1} / ${srcList.length} · siap diputar`, false);
         $('toggle').textContent = '▶️ Putar';
         if (!auto) fail(e.name);
         else $('toggle').style.outline = '2px solid var(--accent)';
       }
       // siapkan lagu berikutnya di latar supaya transisi cepat
-      if (idx + 1 < dvList.length) loadBlob(idx + 1).catch(() => {});
+      if (idx + 1 < srcList.length) loadBlob(idx + 1).catch(() => {});
     } catch (e) {
       sub('gagal', false);
       fail('Tidak bisa memuat dari Drive: ' + e.message);
@@ -461,8 +466,8 @@ if (dvList.length) {
   let advancing = false;
   async function autoNext() {
     if (advancing) return;
-    if (idx >= dvList.length - 1) {
-      sub(`${dvList.length} / ${dvList.length} · selesai`, false);
+    if (idx >= srcList.length - 1) {
+      sub(`${srcList.length} / ${srcList.length} · selesai`, false);
       $('toggle').textContent = '▶️ Putar';
       return;
     }
@@ -490,7 +495,7 @@ if (dvList.length) {
   $('toggle').textContent = '▶️ Putar';
   renderList(showDv);
   $('title').textContent = nameOf(idx);
-  sub(`${idx + 1} / ${dvList.length} · tekan Putar`, false);
+  sub(`${idx + 1} / ${srcList.length} · tekan Putar`, false);
   $('hint').textContent = 'Tekan Putar sekali: setelah itu lagu berjalan otomatis ke berikutnya. File diambil dari Google Drive.';
   window.showDv = showDv;                 // dipakai blok boot di luar scope blok ini
   window.DRIVE_URL_FN = DRIVE_URL;
@@ -597,7 +602,7 @@ if (ytMode) {
   $('title').textContent = nameOf(idx);
   sub(`${idx + 1} / ${list.length} · menyiapkan pemutar…`, true);
   loadYT();
-} else if (dvList.length) {
+} else if (dvList.length || ghList.length) {
   // mode Drive/blob sudah memasang handler & tampilan sendiri di blok atas.
   // JANGAN panggil showAudio() di sini: itu menimpa player.src dengan file id mentah.
   renderList(window.showDv);
