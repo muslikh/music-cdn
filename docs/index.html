@@ -306,9 +306,23 @@ player.addEventListener('timeupdate', () => {
   $('cur').textContent = fmt(player.currentTime);
 });
 player.addEventListener('waiting', () => sub(`${idx + 1} / ${list.length} · buffering…`, true));
-player.addEventListener('playing', () => { clearTimeout(window.__loadT); sub(`${idx + 1} / ${list.length} · memutar`, false); $('toggle').textContent = '⏸ Jeda'; });
+player.addEventListener('playing', () => {
+  clearTimeout(window.__loadT);
+  const next = idx < list.length - 1 ? ' · lanjut otomatis' : '';
+  sub(`${idx + 1} / ${list.length} · memutar${next}`, false);
+  $('toggle').textContent = '⏸ Jeda';
+});
 player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
-player.addEventListener('ended', () => showAudio(idx + 1));
+player.addEventListener('ended', () => {
+  // otomatis lanjut ke lagu berikutnya kalau ada
+  if (idx < list.length - 1) {
+    sub('lanjut ke lagu berikutnya…', true);
+    showAudio(idx + 1);
+  } else {
+    sub(`${list.length} / ${list.length} · selesai`, false);
+    $('toggle').textContent = '▶️ Putar';
+  }
+});
 function diag() {
   const a = document.querySelector('audio');
   if (!a) return;
