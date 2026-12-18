@@ -351,6 +351,7 @@ player.addEventListener('playing', () => {
 });
 player.addEventListener('pause', () => { sub(`${idx + 1} / ${list.length} · dijeda`, false); $('toggle').textContent = '▶️ Putar'; });
 player.addEventListener('ended', () => {
+  if (dvList.length || ytMode) return;   // mode dv/YT punya handler sendiri
   // otomatis lanjut ke lagu berikutnya kalau ada
   if (idx < list.length - 1) {
     sub('lanjut ke lagu berikutnya…', true);
@@ -491,6 +492,8 @@ if (dvList.length) {
   $('title').textContent = nameOf(idx);
   sub(`${idx + 1} / ${dvList.length} · tekan Putar`, false);
   $('hint').textContent = 'Tekan Putar sekali: setelah itu lagu berjalan otomatis ke berikutnya. File diambil dari Google Drive.';
+  window.showDv = showDv;                 // dipakai blok boot di luar scope blok ini
+  window.DRIVE_URL_FN = DRIVE_URL;
 }
 
 // ═══════════ mode YOUTUBE ═══════════
@@ -594,6 +597,12 @@ if (ytMode) {
   $('title').textContent = nameOf(idx);
   sub(`${idx + 1} / ${list.length} · menyiapkan pemutar…`, true);
   loadYT();
+} else if (dvList.length) {
+  // mode Drive/blob sudah memasang handler & tampilan sendiri di blok atas.
+  // JANGAN panggil showAudio() di sini: itu menimpa player.src dengan file id mentah.
+  renderList(window.showDv);
+  $('title').textContent = nameOf(idx);
+  sub(`${idx + 1} / ${dvList.length} · tekan Putar`, false);
 } else if (list.length) {
   renderList(showAudio);
   showAudio(idx);
