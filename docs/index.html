@@ -430,7 +430,7 @@ if (dvList.length) {
     return blobCache[id];
   }
 
-  async function showDv(i) {
+  async function showDv(i, auto) {
     idx = Math.max(0, Math.min(i, dvList.length - 1));
     $('title').textContent = nameOf(idx);
     sub(`${idx + 1} / ${dvList.length} · memuat dari Drive…`, true);
@@ -438,17 +438,47 @@ if (dvList.length) {
     try {
       player.src = await loadBlob(idx);
       player.load();
-      await player.play();                 // dipicu tombol bos = gesture sah
-      sub(`${idx + 1} / ${dvList.length} · memutar · lanjut otomatis`, false);
+      try {
+        await player.play();               // dipicu tombol bos = gesture sah
+        sub(`${idx + 1} / ${dvList.length} · memutar · lanjut otomatis`, false);
+        $('toggle').textContent = '⏸ Jeda';
+      } catch (e) {
+        // lanjut otomatis bisa ditolak WebView; jangan diam
+        sub(`${idx + 1} / ${dvList.length} · siap diputar`, false);
+        $('toggle').textContent = '▶️ Putar';
+        if (!auto) fail(e.name);
+        else $('toggle').style.outline = '2px solid var(--accent)';
+      }
+      // siapkan lagu berikutnya di latar supaya transisi cepat
+      if (idx + 1 < dvList.length) loadBlob(idx + 1).catch(() => {});
     } catch (e) {
       sub('gagal', false);
       fail('Tidak bisa memuat dari Drive: ' + e.message);
     }
   }
 
-  player.addEventListener('ended', () => {
-    if (idx < dvList.length - 1) showDv(idx + 1);
-    else sub(`${dvList.length} / ${dvList.length} · selesai`, false);
+  let advancing = false;
+  async function autoNext() {
+    if (advancing) return;
+    if (idx >= dvList.length - 1) {
+      sub(`${dvList.length} / ${dvList.length} · selesai`, false);
+      $('toggle').textContent = '▶️ Putar';
+      return;
+    }
+    advancing = true;
+    try {
+      await showDv(idx + 1, true);   // true = lanjut sendiri, tanpa gesture baru
+    } finally {
+      advancing = false;
+    }
+  }
+  player.addEventListener('ended', autoNext);
+  // cadangan: sebagian WebView tidak mengirim 'ended' untuk blob
+  player.addEventListener('timeupdate', () => {
+    if (player.duration && player.currentTime >= player.duration - 0.35 && !player.paused) {
+      player.pause();
+      autoNext();
+    }
   });
   $('toggle').onclick = () => {
     if (player.paused) { player.play().catch(e => fail(e.name)); $('toggle').textContent = '⏸ Jeda'; }
