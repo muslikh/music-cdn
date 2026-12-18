@@ -168,6 +168,7 @@ const one = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || q.get(
 let list = (q.get('l') || '').split(',').filter(Boolean).map(decodeURIComponent);
 if (!list.length && one) list = [one.startsWith('http') ? one : decodeURIComponent(one)];
 const mkKey = q.get('mk') || '';   // kunci manifest: daftar diperbarui otomatis
+const dvList = (q.get('dv') || '').split(',').filter(Boolean);  // id file Drive
 const ytId = q.get('yt') || '';
 const plId = q.get('pl') || '';
 const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURIComponent);
@@ -393,6 +394,34 @@ player.addEventListener('error', () => {
   sub('gagal memuat', false);
   fail('Audio tidak bisa dimuat (link kedaluwarsa atau sudah dihapus).');
 });
+
+// ═══════════ mode DRIVE PREVIEW (pemutar resmi Drive) ═══════════
+// Drive mengirim audio sebagai attachment sehingga <audio> gagal, tapi halaman
+// /preview punya pemutarnya sendiri dan boleh ditanam (tanpa x-frame-options).
+if (dvList.length) {
+  list = dvList;
+  const frame = document.createElement('iframe');
+  frame.id = 'dvframe';
+  frame.style.cssText = 'width:100%;height:260px;border:1px solid #262b36;border-radius:14px;margin-bottom:12px';
+  frame.allow = 'autoplay';
+  frame.src = `https://drive.google.com/file/d/${dvList[0]}/preview`;
+  document.body.insertBefore(frame, $('list'));
+
+  function showDv(i) {
+    idx = Math.max(0, Math.min(i, dvList.length - 1));
+    frame.src = `https://drive.google.com/file/d/${dvList[idx]}/preview`;
+    $('title').textContent = nameOf(idx);
+    sub(`${idx + 1} / ${dvList.length} · pemutar Drive`, false);
+    renderList(showDv);
+    $('toggle').onclick = () => showDv(idx + 1);
+    $('prev').onclick = () => showDv(idx - 1);
+    $('next').onclick = () => showDv(idx + 1);
+  }
+  $('dl').style.display = 'none';
+  $('toggle').textContent = '▶️ Lagu berikutnya';
+  showDv(idx);
+  $('hint').textContent = 'Diputar oleh pemutar resmi Google Drive di dalam halaman.';
+}
 
 // ═══════════ mode YOUTUBE ═══════════
 let ytPlayer = null;
