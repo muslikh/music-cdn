@@ -167,6 +167,7 @@ function fmt(s) {
 const one = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || q.get('u') || '';
 let list = (q.get('l') || '').split(',').filter(Boolean).map(decodeURIComponent);
 if (!list.length && one) list = [one.startsWith('http') ? one : decodeURIComponent(one)];
+const mkKey = q.get('mk') || '';   // kunci manifest: daftar diperbarui otomatis
 const ytId = q.get('yt') || '';
 const plId = q.get('pl') || '';
 const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURIComponent);
@@ -194,6 +195,32 @@ function renderList(onPick) {
   });
   $('prev').disabled = idx === 0;
   $('next').disabled = idx === list.length - 1;
+}
+
+// ═══════════ pembaruan daftar otomatis ═══════════
+// Bot menulis manifest setiap satu lagu selesai diproses. Halaman yang sudah
+// terbuka membacanya berkala, jadi lagu baru muncul di daftar tanpa reload.
+if (mkKey) {
+  const MANIFEST = `https://raw.githubusercontent.com/muslikh/music-cdn/main/manifests/${mkKey}.json`;
+  let lastCount = list.length;
+  async function refreshList() {
+    try {
+      const r = await fetch(`${MANIFEST}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const items = d.items || [];
+      if (!items.length || items.length === lastCount) return;
+      lastCount = items.length;
+      list = items.map(x => x.u);
+      titles.length = 0;
+      items.forEach(x => titles.push(x.n));
+      renderList(ytMode ? playIdx : showAudio);
+      if (!player.src) showAudio(0);
+      sub(`${list.length} lagu siap · daftar diperbarui otomatis`, false);
+    } catch (e) { /* diamkan: manifest belum ada */ }
+  }
+  setInterval(refreshList, 5000);
+  refreshList();
 }
 
 // ═══════════ mode AUDIO (Drive) ═══════════
