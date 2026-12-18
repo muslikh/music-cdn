@@ -181,7 +181,11 @@ const dvList = (q.get('dv') || '').split(',').filter(Boolean);  // id file Drive
 const ghList = (q.get('gh') || '').split(',').filter(Boolean).map(decodeURIComponent); // nama file jsDelivr
 const GH_OWNER = 'muslikh', GH_REPO = 'music-cdn', GH_BRANCH = 'main';
 // Proxy Drive: menghapus cross-origin-resource-policy sehingga <audio> bisa memutar.
-const DRIVE_PROXY = 'https://music-drive.lapaksebelah.my.id';
+const DRIVE_PROXY_FALLBACK = 'https://music-drive.lapaksebelah.my.id';
+// Proxy di-inject bot lewat ?px= tiap request, jadi URL tunnel yang berganti
+// (Pinggy 60 menit) tidak perlu diedit manual di halaman.
+const DRIVE_PROXY = (q.get('px') || '').replace(/\/+$/, '') || DRIVE_PROXY_FALLBACK;
+let srcList = [];               // diisi blok dv/gh, dipakai juga oleh polling manifest
 const ytId = q.get('yt') || '';
 const plId = q.get('pl') || '';
 const titles = (q.get('n') || '').split('~').filter(Boolean).map(decodeURIComponent);
@@ -216,21 +220,47 @@ function renderList(onPick) {
 // terbuka membacanya berkala, jadi lagu baru muncul di daftar tanpa reload.
 if (mkKey) {
   const MANIFEST = `https://raw.githubusercontent.com/muslikh/music-cdn/main/manifests/${mkKey}.json`;
-  let lastCount = list.length;
+  let lastCount = (dvList.length || ghList.length || list.length);
   async function refreshList() {
     try {
       const r = await fetch(`${MANIFEST}?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const d = await r.json();
       const items = d.items || [];
-      if (!items.length || items.length === lastCount) return;
+      if (!items.length) return;                       // manifest belum terisi
+      // identitas lagu: manifest menyimpan `id` (file Drive) atau `f` (nama jsDelivr)
+      const ids = items.map(x => x.id || x.f || '').filter(Boolean);
+      // manifest lama tanpa `id`: jangan kosongkan daftar, cukup lewati pembaruan
+      if (ids.length !== items.length) {
+        sub(`${items.length} lagu · manifest belum lengkap`, true);
+        return;
+      }
+      if (items.length === lastCount) return;
       lastCount = items.length;
-      list = items.map(x => x.u);
+
+      const urls = items.map(x => x.u);
+
       titles.length = 0;
       items.forEach(x => titles.push(x.n));
-      renderList(ytMode ? playIdx : showAudio);
-      if (!player.src) showAudio(0);
-      sub(`${list.length} lagu siap · daftar diperbarui otomatis`, false);
+
+      if (ytMode) {
+        list = urls;
+        renderList(playIdx);
+      } else if (dvList.length || ghList.length) {
+        // mode proxy/jsDelivr: perbarui sumber DAN daftar, jangan sentuh showAudio
+        if (ghList.length) ghList.length = 0, ids.forEach(i => ghList.push(i));
+        else dvList.length = 0, ids.forEach(i => dvList.push(i));
+        srcList.length = 0, ids.forEach(i => srcList.push(i));
+        list = srcList;
+        renderList(window.showDv);
+        // kalau pemutar masih kosong, pasang lagu pertama tanpa memaksa play
+        if (!player.src && srcList.length) window.showDv(0, true).catch(() => {});
+      } else {
+        list = urls;
+        renderList(showAudio);
+        if (!player.src) showAudio(0);
+      }
+      sub(`${lastCount} lagu siap · daftar diperbarui otomatis`, false);
     } catch (e) { /* diamkan: manifest belum ada */ }
   }
   setInterval(refreshList, 5000);
@@ -416,7 +446,7 @@ player.addEventListener('error', () => {
 // bar progres, jeda. Penyimpanan tetap di Drive.
 if (dvList.length || ghList.length) {
   const useGh = ghList.length > 0;
-  const srcList = useGh ? ghList : dvList;
+  srcList = useGh ? ghList : dvList;
   list = srcList;
   const DRIVE_URL = (id) => useGh
     ? `https://cdn.jsdelivr.net/gh/${GH_OWNER}/${GH_REPO}@${GH_BRANCH}/${encodeURIComponent(id)}`
