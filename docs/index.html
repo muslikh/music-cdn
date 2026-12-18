@@ -424,6 +424,12 @@ if (dvList.length || ghList.length) {
   async function loadBlob(i) {
     const id = srcList[i];
     if (blobCache[id]) return blobCache[id];
+    // jsDelivr mengirim inline + CORS terbuka: pakai URL langsung supaya browser
+    // bisa streaming (Range request) tanpa menunggu seluruh file terunduh.
+    if (useGh) {
+      blobCache[id] = DRIVE_URL(id);
+      return blobCache[id];
+    }
     const r = await fetch(DRIVE_URL(id));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const buf = await r.arrayBuffer();
