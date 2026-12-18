@@ -37,6 +37,9 @@
   .seek .knob { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff;
                 box-shadow: 0 1px 4px #0008; transform: translateX(-50%); left: 0%; }
   .times { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--hint); font-variant-numeric: tabular-nums; }
+  .vol { display: flex; align-items: center; gap: 9px; margin-top: 8px; }
+  .vol input[type=range] { flex: 1; height: 4px; accent-color: var(--accent); }
+  #vval { font-size: 11.5px; color: var(--hint); min-width: 34px; text-align: right; }
 
   .bar { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
   button, a.btn {
@@ -85,6 +88,12 @@
       <div class="knob" id="knob"></div>
     </div>
     <div class="times"><span id="cur">0:00</span><span id="tot">0:00</span></div>
+    <div class="vol">
+      <span id="vicon">🔊</span>
+      <input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume">
+      <span id="vval">100%</span>
+      <button id="speed" style="padding:6px 10px;font-size:12px">1×</button>
+    </div>
     
 
   <div id="audioCtrl">
@@ -517,6 +526,28 @@ function updateYT() {
   $('title').textContent = nameOf(idx);
   $('toggle').textContent = st === 1 ? '⏸ Jeda' : '▶️ Putar';
 }
+
+// ═══════════ volume & kecepatan ═══════════
+const volEl = $('vol');
+function applyVolume() {
+  const v = Number(volEl.value);
+  player.volume = v / 100;
+  $('vval').textContent = v + '%';
+  $('vicon').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
+  if (ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(v);
+}
+volEl.oninput = applyVolume;
+applyVolume();
+
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+let spIdx = 0;
+$('speed').onclick = () => {
+  spIdx = (spIdx + 1) % SPEEDS.length;
+  const sp = SPEEDS[spIdx];
+  player.playbackRate = sp;
+  if (ytPlayer && ytPlayer.setPlaybackRate) ytPlayer.setPlaybackRate(sp);
+  $('speed').textContent = sp + '×';
+};
 
 // ═══════════ mulai ═══════════
 if (ytMode) {
