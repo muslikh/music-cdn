@@ -603,11 +603,14 @@ if (ytMode) {
   sub(`${idx + 1} / ${list.length} · menyiapkan pemutar…`, true);
   loadYT();
 } else if (dvList.length || ghList.length) {
-  // mode Drive/blob sudah memasang handler & tampilan sendiri di blok atas.
-  // JANGAN panggil showAudio() di sini: itu menimpa player.src dengan file id mentah.
+  // mode gh/dv memasang handler sendiri di blok atas. Muat lagu pertama di sini:
+  // tanpa ini player.src tetap kosong dan tombol Putar tidak ada yang diputar.
   renderList(window.showDv);
   $('title').textContent = nameOf(idx);
-  sub(`${idx + 1} / ${dvList.length} · tekan Putar`, false);
+  sub(`${idx + 1} / ${(dvList.length || ghList.length)} · menyiapkan…`, true);
+  // auto=true: play() dari boot ditolak WebView (bukan gesture), tapi blob/sumber
+  // sudah terpasang sehingga tombol Putar langsung bekerja.
+  window.showDv(idx, true).catch(() => {});
 } else if (list.length) {
   renderList(showAudio);
   showAudio(idx);
